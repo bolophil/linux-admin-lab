@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily /etc configuration backup (Linux Admin Lab)
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=backup-conf.service
+
+[Install]
+WantedBy=timers.target

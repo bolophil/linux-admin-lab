@@ -1,0 +1,13 @@
+[Unit]
+Description=Linux Admin Lab - /etc Configuration Backup
+Wants=backup-conf.timer
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/backup-conf.sh
+# Optionally configure a dedicated user:
+# User=root
+# Group=root
+
+[Install]
+WantedBy=multi-user.target

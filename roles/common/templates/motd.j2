@@ -1,0 +1,13 @@
+**********************************************
+*       Linux Admin Lab - Managed by Ansible *
+**********************************************
+
+Host: {{ ansible_hostname }}
+OS:   {{ ansible_distribution }} {{ ansible_distribution_version }}
+IP:   {{ ansible_default_ipv4.address }}
+
+Date: {{ ansible_date_time.date }}
+Time: {{ ansible_date_time.time }}
+
+Unauthorized access is prohibited.
+All actions are logged.

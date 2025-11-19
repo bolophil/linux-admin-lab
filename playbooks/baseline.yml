@@ -1,0 +1,7 @@
+---
+- name: Baseline configuration for Linux Admin Lab
+  hosts: all
+  become: true
+
+  roles:
+    - role: common

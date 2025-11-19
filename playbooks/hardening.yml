@@ -1,0 +1,133 @@
+---
+- name: Basic system hardening for Linux Admin Lab
+  hosts: all
+  become: true
+
+  vars:
+    sshd_config_path: /etc/ssh/sshd_config
+
+  tasks:
+
+    # -----------------------------
+    # SSH HARDENING
+    # -----------------------------
+
+    - name: Disable SSH password authentication
+      ansible.builtin.lineinfile:
+        path: "{{ sshd_config_path }}"
+        regexp: '^#?PasswordAuthentication'
+        line: 'PasswordAuthentication no'
+        state: present
+        backrefs: yes
+      notify: Restart ssh
+
+    - name: Disable root login over SSH
+      ansible.builtin.lineinfile:
+        path: "{{ sshd_config_path }}"
+        regexp: '^#?PermitRootLogin'
+        line: 'PermitRootLogin no'
+        state: present
+        backrefs: yes
+      notify: Restart ssh
+
+    - name: Enforce SSH protocol 2 only
+      ansible.builtin.lineinfile:
+        path: "{{ sshd_config_path }}"
+        regexp: '^#?Protocol'
+        line: 'Protocol 2'
+        state: present
+      notify: Restart ssh
+
+    - name: Limit authentication retries
+      ansible.builtin.lineinfile:
+        path: "{{ sshd_config_path }}"
+        regexp: '^#?MaxAuthRetries'
+        line: 'MaxAuthRetries 3'
+        state: present
+      notify: Restart ssh
+
+    - name: Set idle timeout (ClientAliveInterval)
+      ansible.builtin.lineinfile:
+        path: "{{ sshd_config_path }}"
+        regexp: '^#?ClientAliveInterval'
+        line: 'ClientAliveInterval 300'
+        state: present
+      notify: Restart ssh
+
+    - name: Set max idle counts (ClientAliveCountMax)
+      ansible.builtin.lineinfile:
+        path: "{{ sshd_config_path }}"
+        regexp: '^#?ClientAliveCountMax'
+        line: 'ClientAliveCountMax 2'
+        state: present
+      notify: Restart ssh
+
+    # -----------------------------
+    # SYSCTL HARDENING
+    # -----------------------------
+
+    - name: Apply sysctl kernel hardening
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/99-hardening.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # IP Spoofing Protection
+          net.ipv4.conf.all.rp_filter = 1
+          net.ipv4.conf.default.rp_filter = 1
+
+          # Disable IP source routing
+          net.ipv4.conf.all.accept_source_route = 0
+          net.ipv4.conf.default.accept_source_route = 0
+
+          # Disable ICMP redirects
+          net.ipv4.conf.all.accept_redirects = 0
+          net.ipv4.conf.default.accept_redirects = 0
+          net.ipv4.conf.all.send_redirects = 0
+
+          # Ignore broadcast ICMP
+          net.ipv4.icmp_echo_ignore_broadcasts = 1
+
+          # Log suspicious packets
+          net.ipv4.conf.all.log_martians = 1
+          net.ipv4.conf.default.log_martians = 1
+
+          # Disable packet forwarding unless explicitly required
+          net.ipv4.ip_forward = 0
+      notify: Reload sysctl
+
+    # -----------------------------
+    # PERMISSIONS & FILE HARDENING
+    # -----------------------------
+
+    - name: Ensure /etc/passwd permissions are correct
+      ansible.builtin.file:
+        path: /etc/passwd
+        mode: "0644"
+        owner: root
+        group: root
+
+    - name: Ensure /etc/shadow permissions are secure
+      ansible.builtin.file:
+        path: /etc/shadow
+        mode: "0000"
+        owner: root
+        group: root
+
+    - name: Ensure /etc/ssh directory permissions are secure
+      ansible.builtin.file:
+        path: /etc/ssh
+        mode: "0755"
+        owner: root
+        group: root
+
+  handlers:
+    - name: Restart ssh
+      ansible.builtin.service:
+        name: sshd
+        state: restarted
+
+    - name: Reload sysctl
+      ansible.builtin.command: sysctl --system
+      changed_when: true

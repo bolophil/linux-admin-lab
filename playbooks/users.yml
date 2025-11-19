@@ -1,0 +1,75 @@
+---
+- name: Manage users and groups for Linux Admin Lab
+  hosts: all
+  become: true
+
+  vars:
+    linux_admin_lab_users:
+      - name: alice
+        uid: 1101
+        shell: /bin/bash
+        groups: ["wheel"]
+        state: present
+        ssh_key: "ssh-ed25519 AAAA...alice"
+      - name: bob
+        uid: 1102
+        shell: /bin/bash
+        groups: ["wheel"]
+        state: present
+        ssh_key: "ssh-ed25519 AAAA...bob"
+      - name: disabled_user
+        uid: 1103
+        shell: /usr/sbin/nologin
+        groups: []
+        state: absent
+
+  tasks:
+
+    #####################################
+    # GROUP MANAGEMENT
+    #####################################
+    - name: Ensure required groups exist
+      ansible.builtin.group:
+        name: "{{ item }}"
+        state: present
+      loop: "{{ linux_admin_lab_users | map(attribute='groups') | list | flatten | unique }}"
+      when: item != []
+
+
+    #####################################
+    # USER ACCOUNT MANAGEMENT
+    #####################################
+    - name: Manage user accounts
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        uid: "{{ item.uid | default(omit) }}"
+        shell: "{{ item.shell | default('/bin/bash') }}"
+        groups: "{{ item.groups | default([]) }}"
+        append: true
+        create_home: true
+        state: "{{ item.state | default('present') }}"
+      loop: "{{ linux_admin_lab_users }}"
+
+
+    #####################################
+    # SSH KEY MANAGEMENT
+    #####################################
+    - name: Deploy SSH authorized keys (if provided)
+      ansible.builtin.authorized_key:
+        user: "{{ item.name }}"
+        key: "{{ item.ssh_key }}"
+        state: present
+      loop: "{{ linux_admin_lab_users }}"
+      when: item.ssh_key is defined and item.state != 'absent'
+
+
+    #####################################
+    # SUDO ACCESS
+    #####################################
+    - name: Configure passwordless sudo for wheel/admin group
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/99-admin
+        content: "%wheel ALL=(ALL) NOPASSWD: ALL\n"
+        owner: root
+        group: root
+        mode: '0440'

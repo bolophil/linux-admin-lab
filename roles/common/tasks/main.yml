@@ -1,0 +1,66 @@
+---
+# roles/common/tasks/main.yml
+# Baseline configuration tasks for Linux Admin Lab
+
+############################################################
+# 1. Install Essential Packages
+############################################################
+- name: Ensure baseline packages are installed
+  ansible.builtin.package:
+    name:
+      - vim
+      - git
+      - curl
+      - wget
+      - htop
+      - tree
+      - net-tools
+    state: present
+
+############################################################
+# 2. Update System Packages
+############################################################
+- name: Update all packages to their latest version
+  ansible.builtin.package:
+    name: "*"
+    state: latest
+
+############################################################
+# 3. Ensure Time Sync is Installed
+############################################################
+- name: Install chrony (RHEL- / Debian-based)
+  ansible.builtin.package:
+    name: chrony
+    state: present
+  when: ansible_os_family in ["RedHat", "Debian"]
+
+############################################################
+# 4. Enable and Start Time Sync
+############################################################
+- name: Enable & Start chrony/chronyd
+  ansible.builtin.service:
+    name: "{{ 'chronyd' if ansible_os_family == 'RedHat' else 'chrony' }}"
+    enabled: true
+    state: started
+  when: ansible_os_family in ["RedHat", "Debian"]
+
+############################################################
+# 5. Deploy Custom MOTD
+############################################################
+- name: Deploy MOTD template
+  ansible.builtin.template:
+    src: motd.j2
+    dest: /etc/motd
+    owner: root
+    group: root
+    mode: '0644'
+
+############################################################
+# 6. Verify SSH Directory Permissions
+############################################################
+- name: Ensure /etc/ssh permissions are correct
+  ansible.builtin.file:
+    path: /etc/ssh
+    mode: '0755'
+    owner: root
+    group: root
